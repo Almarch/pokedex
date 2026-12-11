@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: swissknife
+  labels:
+    app: swissknife
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: swissknife
+  template:
+    metadata:
+      labels:
+        app: swissknife
+    spec:
+      runtimeClassName: nvidia
+      containers:
+        - name: swissknife
+          image: poke-swissknife:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8000
+          securityContext:
+            privileged: true
+          env:
+            - name: LD_LIBRARY_PATH
+              value: "/usr/lib/wsl/lib"
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: all
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: all
+          volumeMounts:
+            - name: swissknife-storage
+              mountPath: /root/.cache/huggingface
+            - name: nvidia-dev
+              mountPath: /dev
+            - name: nvidia-libs
+              mountPath: /usr/lib/wsl/lib
+              readOnly: true
+      volumes:
+        - name: swissknife-storage
+          persistentVolumeClaim:
+            claimName: swissknife-pvc
+        - name: nvidia-dev
+          hostPath:
+            path: /dev
+        - name: nvidia-libs
+          hostPath:
+            path: /usr/lib/wsl/lib

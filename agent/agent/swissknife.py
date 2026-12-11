@@ -1,0 +1,46 @@
+from .config import config, Languages, default_language
+from .qdrant import get_mean
+import numpy as np
+import httpx
+
+async def post(
+        endpoint: str,
+        body: dict,
+    ) -> dict:
+    async with httpx.AsyncClient() as client:
+        response = await client.post(
+            f"{config['swissknife']['url']}/{endpoint}",
+            json = body,
+            timeout = None,
+        )
+    return response.json()
+
+async def embed(
+        texts: list[str],
+        language: Languages = default_language,
+        scaled: bool = True,
+    ) -> np.ndarray:
+    # Scaled vectors are centered on the mean vector of the language
+    # collection and projected on the unit sphere.
+    if not scaled:
+        return np.array((await post("embed", {"texts": texts}))["vectors"])
+    centered = await embed(texts, scaled = False) - await get_mean(language)
+    return centered / np.linalg.norm(centered, axis = 1, keepdims = True)
+
+async def rerank(
+        conversation: str,
+        candidates: list[str],
+    ) -> list[float]:
+    return (await post("rerank", {"conversation": conversation, "candidates": candidates}))["scores"]
+
+async def check_regex(
+        request: str,
+        candidates: list[str],
+    ) -> list[float]:
+    return (await post("check_regex", {"request": request, "candidates": candidates}))["scores"]
+
+async def check_claims(
+        documentation: str,
+        candidates: list[str],
+    ) -> list[float]:
+    return (await post("check_claims", {"documentation": documentation, "candidates": candidates}))["scores"]

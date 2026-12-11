@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["swissknife"]
+
+[project]
+name = "swissknife"
+version = "0.0.0"
+description = "Embedding and yes/no judgment service built on a dissected LLM"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "torch==2.15.0",
+    "transformers==5.27.0",
+    "accelerate==1.16.0",
+    "bitsandbytes==0.50.2",
+]

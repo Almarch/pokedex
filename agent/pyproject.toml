@@ -22,7 +22,7 @@ dependencies = [
     "qdrant_client",
     "PyYAML",
     "pydantic",
-    "scikit-learn",
     "regex",
     "pandas",
+    "tqdm",
 ]

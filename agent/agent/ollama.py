@@ -4,18 +4,13 @@ import json
 import httpx
 
 async def pull() -> None:
-    async with httpx.AsyncClient() as client:
-        for model in [
-            config["ollama"]["llm"],
-            config["ollama"]["embedding"],
-            config["ollama"]["reranking"],
-        ]:
-            await client.post(
-                urljoin(config["ollama"]["url"], "api/pull"),
-                json= {
-                    "name": model,
-                },
-            )
+    async with httpx.AsyncClient(timeout = None) as client:
+        await client.post(
+            urljoin(config["ollama"]["url"], "api/pull"),
+            json= {
+                "name": config["ollama"]["llm"],
+            },
+        )
 
 async def generate(
         prompt: str,
@@ -49,19 +44,3 @@ async def typed_gen(
         )
 
     return json.loads(res)
-
-async def embed(
-        prompt: str,
-    ) -> list[float]:
-    
-    async with httpx.AsyncClient() as client:
-        response = await client.post(
-            config["ollama"]["url"] + "/api/embeddings",
-            json = {
-                "model": config["ollama"]["embedding"],
-                "prompt": prompt,
-            },
-            timeout = None,
-        )
-    return response.json()["embedding"]
-

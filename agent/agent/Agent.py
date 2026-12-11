@@ -1,8 +1,8 @@
 from .instructions import sorry, format_docs
 from .summarize import summarize
 from .retrieve import name_search, vector_search, pokemon_synthese
-from .regex import regex_search, double_check
-from .rerank import get_scores, combine_scores, select_docs
+from .regex import regex_search
+from .swissknife import check_regex, rerank
 import pandas as pd
 
 class Agent():
@@ -47,29 +47,28 @@ class Agent():
         if language == "other":
             return(sorry("other_language"))
 
+        conversation = "\n".join(
+            f"{msg['role']}: {msg['content']}" for msg in messages
+        )
+
         # find explicitely named pokémons
-        conversation = "\n".join([
-                msg["content"] for msg in messages
-        ])
-        mentioned_pokemons = await regex_search(conversation, language)
+        mentioned_pokemons = await regex_search(
+            "\n".join(msg["content"] for msg in messages),
+            language,
+        )
 
         print("Pokémons identified with regex:", mentioned_pokemons)
 
         if len(mentioned_pokemons) > 0:
-            mentioned_pokemons = await double_check(
-                mentioned_pokemons,
-                messages,
-            )
+            scores = await check_regex(conversation, mentioned_pokemons)
+            mentioned_pokemons = [
+                p for p, score in zip(mentioned_pokemons, scores) if score > 0
+            ]
 
         print("Truly mentioned Pokémons:", mentioned_pokemons)
         
         # Retrieve relevant documents
-        reps = []
-        elements.extend([summary])
-        for q in elements:
-            info = await vector_search(q, language)
-            reps.extend(info)
-        dv = pd.DataFrame(reps)
+        dv = pd.DataFrame(await vector_search(elements + [summary], language))
         dv["source"] = "vector"
 
         # doc formationg
@@ -92,13 +91,14 @@ class Agent():
             ) for _, row in docs.iterrows()
         ]
 
-        # Rerank documents
-        scores = await get_scores(summary, docs["synthese"])
-        scores = pd.DataFrame(scores)
-        scores["rank"] = combine_scores(scores)
-        docs = pd.concat([docs,scores],axis=1)
-
-        docs = select_docs(docs)
+        # Rerank documents: keep all relevant ones (score > 0) if there are
+        # at least n_target_docs of them, the n_target_docs best ones otherwise
+        n_target_docs = 5
+        docs["rank"] = await rerank(conversation, docs["synthese"].to_list())
+        if (docs["rank"] > 0).sum() >= n_target_docs:
+            docs = docs[docs["rank"] > 0]
+        else:
+            docs = docs.sort_values(by="rank", ascending=False).head(n_target_docs)
         docs = docs["synthese"].to_list()
         
         docs = "\n\n".join(f"- {doc}" for doc in docs)

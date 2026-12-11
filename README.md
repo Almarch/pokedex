@@ -48,10 +48,11 @@ The project is build as a stack of microservices orchestrated by [k3s](https://g
 - [Nginx-ingress](https://github.com/kubernetes/ingress-nginx) and [Cert-manager](https://github.com/cert-manager/cert-manager), which respectively root and encrypt the traffic between the user and the server.
 - [Jupyter notebook](https://github.com/jupyter/notebook), which is needed to fill the vector database, and that may also be used for development purposes.
 - The [custom agent](/agent/agent/Agent.py), which processes the user requests and augments the responses with retrieved information.
+- [Swissknife](/swissknife/swissknife/app.py), a service built on a small LLM loaded with Hugging Face `transformers`. It has access to the GPU and exposes embeddings (read from an intermediate layer) and yes/no judgments (read from the next-token logits): reranking, double-check of the Pokémon names found by the regex, and claim verification.
 
 The agent is represented by Ditto on the graph, as it is designed to mimic Ollama's API. Open-WebUI interacts with the agent as if it were an Ollama service.
 
-Most services need a volume, indicated by a cylinder on the graph. The jupyter notebook and the agent volumes are mapped to `pokedex/notebook/` and `pojedex/logs` respectively, so that the content of these volumes can easily be accessed.
+Most services need a volume, indicated by a cylinder on the graph. The jupyter notebook and the agent volumes are mapped to `pokedex/notebook/` and `pokedex/logs` respectively, so that the content of these volumes can easily be accessed.
 
 If a fixed IP address is available, the project can be readily exposed to the Internet. If not, a VPS tunnel may be envisaged.
 </details>
@@ -62,7 +63,7 @@ If a fixed IP address is available, the project can be readily exposed to the In
 
 The user interacts with Open-WebUI, which organizes the conversations and is normally plugged to an inference service such as Ollama. However, the service Open-WebUI is actually plugged to the agent, acting as a middleware between the UI and Ollama. At each request from the user, the agent retrieve information from the Qdrant database by 2 means:
 
-- It looks for exact mention of Pokémon names using a regex, and then retrieve information from these Pokémons.
+- It looks for mentions of Pokémon names using a fuzzy regex, double-checks them with a yes/no judgment, and then retrieve information from these Pokémons.
 - It decomposes the user query into elementary sub-queries, and retrieve information using a vector search.
 
 All collected documents are then re-ranked in order to address the user request, and an instruction set is sent to Ollama. This last generation is streamed back to the user.
@@ -71,13 +72,10 @@ All collected documents are then re-ranked in order to address the user request,
 </br>
 
 <details><summary>🦙 Models</summary>
-The inference is realised by 3 models:
+The inference is realised by 2 models:
 
-- [Mistral-Nemo](https://huggingface.co/mistralai/Mistral-Nemo-Instruct-2407) is a smart, clean and multilinguistic LLM that understands instructions and tool calling. It is optimized for q8 quantization, and is fast enough on 12 Go VRAM.
-- [Embedding-Gemma](https://huggingface.co/google/embeddinggemma-300m) is a state-of-the-art multilinguistic embedding model. It is used for the vector database indexation & retrieval.
-- [llama3.2-3B](https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct) is a small and performant model with instruction and multilingual capabilities. It is used for the reranking task.
-
-Nemo & Llama are quantized (q8) whereas the embedding model is full-weight. The models can be changed with `agent/agent/config.yaml`.
+- The generation LLM, served by Ollama (currently `qwen3.5:9b-q4_K_M`). It summarizes the request and writes the final answer. It can be changed with `agent/agent/config.yaml`.
+- [Ministral-3-3B](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-BF16), run by the swissknife service and quantized at load time with bitsandbytes (int8 by default). It is used for the embeddings of the vector database and of the queries, and for all yes/no judgments (reranking, regex double-check). It can be changed with the constants at the top of `swissknife/swissknife/model.py`.
 </details>
 
 ## 🚀 Launch the project
@@ -261,9 +259,11 @@ Build the custom images and provide them to k3s:
 ```sh
 docker build -t poke-agent:latest -f dockerfiles/dockerfile.agent .
 docker build -t poke-notebook:latest -f dockerfiles/dockerfile.notebook .
+docker build -t poke-swissknife:latest -f dockerfiles/dockerfile.swissknife .
 
 docker save poke-agent:latest | sudo k3s ctr images import -
 docker save poke-notebook:latest | sudo k3s ctr images import -
+docker save poke-swissknife:latest | sudo k3s ctr images import -
 ```
 
 K3s use docker latest images automatically.
