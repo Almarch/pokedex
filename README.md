@@ -389,4 +389,4 @@ The information provided by this Pokédex is for informational purposes only and
 
 ## ⚖️ License
 
-This work is licensed under GPL-2.0.
+This work is licensed under GPL-3.0.
