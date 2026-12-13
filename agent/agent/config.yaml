@@ -1,11 +1,15 @@
 ollama:
   url: "http://ollama:11434"
-  llm: "mistral-nemo:12b-instruct-2407-q8_0" # 13 GB
-  embedding: "embeddinggemma:300m-bf16" # 621 MB
-  reranking: "llama3.2:3b-instruct-q8_0" # 3.4 GB
+  llm: "qwen3.5:9b-q4_K_M"
+
+swissknife:
+  url: "http://swissknife:8000"
 
 qdrant:
   url: "http://qdrant:6333"
+
+rerank:
+  max_docs: 5 # per search or lookup, among the relevant documents
 
 logs:
   path: "/logs"

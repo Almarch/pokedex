@@ -1,21 +1,23 @@
 from qdrant_client.models import Filter, FieldCondition, MatchValue
 from .qdrant import qdrant
-from .ollama import embed
+from .swissknife import embed
 from .config import Languages, default_language
 
 async def vector_search(
-        query: str, 
+        queries: list[str],
         language: Languages = default_language,
-        n: int = 5
+        n: int = 10
     ) -> list[dict]:
 
-    query = await embed(query)
-    docs = await qdrant.query_points(
-        collection_name= f"description_{language}",
-        query = query,
-        limit = n
-    )
-    docs = [{**point.payload, "qdrant_id": point.id} for point in docs.points]
+    # all queries are embedded in a single call, then each one retrieves its n nearest documents
+    docs = []
+    for vector in await embed(queries, language):
+        points = await qdrant.query_points(
+            collection_name= f"description_{language}",
+            query = vector.tolist(),
+            limit = n
+        )
+        docs.extend({**point.payload, "qdrant_id": point.id} for point in points.points)
     return docs
 
 async def name_search(
@@ -34,6 +36,7 @@ async def name_search(
                 for name in names
             ]
         ),
+        limit=10000,
         with_payload=True,
         with_vectors=False
     )
@@ -45,11 +48,11 @@ def pokemon_synthese(
         language: Languages = default_language,
     ) -> str:
     templates = {
-        "en": "{name} is a {type}. {description}",
-        "fr": "{name} est un {type}. {description}",
-        "es": "{name} es un {type}. {description}",
-        "it": "{name} è un {type}. {description}",
-        "de": "{name} ist ein {type}. {description}"
+        "en": "{name} is a {genus}. {description}",
+        "fr": "{name} est un {genus}. {description}",
+        "es": "{name} es un {genus}. {description}",
+        "it": "{name} è un {genus}. {description}",
+        "de": "{name} ist ein {genus}. {description}"
     }
     
     template = templates[language]
