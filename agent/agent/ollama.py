@@ -3,44 +3,65 @@ from urllib.parse import urljoin
 import json
 import httpx
 
+model = config["ollama"]["llm"]
+
 async def pull() -> None:
     async with httpx.AsyncClient(timeout = None) as client:
         await client.post(
             urljoin(config["ollama"]["url"], "api/pull"),
             json= {
-                "name": config["ollama"]["llm"],
+                "name": model,
             },
         )
 
-async def generate(
-        prompt: str,
-        format: type = None,
-        temperature: float = 0,
-        model: str = config["ollama"]["llm"],
-    ) -> str:
-    async with httpx.AsyncClient() as client:
+async def post(
+        endpoint: str,
+        body: dict,
+    ) -> dict:
+    async with httpx.AsyncClient(timeout = None) as client:
         response = await client.post(
-            urljoin(config["ollama"]["url"], "api/generate"),
-            json = {
-                "model": model,
-                "prompt": prompt,
-                "format": format,
-                "stream": False,
-                "temperature": temperature,
-            },
-            timeout = None,
+            urljoin(config["ollama"]["url"], endpoint),
+            json = {"model": model, **body},
         )
-    return response.json()["response"]
+    return response.json()
 
 async def typed_gen(
         prompt: str,
         format: type,
-        model: str = None
-    ) -> dict:
-    res = await generate(
-            prompt = prompt,
-            format = format.model_json_schema(),
-            **({"model": model} if model else {}),
-        )
+    ) -> tuple[dict, dict]:
+    # Returns the parsed output and the raw Ollama response (for its metrics)
+    response = await post("api/generate", {
+        "prompt": prompt,
+        "format": format.model_json_schema(),
+        "stream": False,
+        "options": {"temperature": 0},
+    })
+    return json.loads(response["response"]), response
 
-    return json.loads(res)
+async def chat(
+        messages: list[dict],
+        tools: list[dict],
+    ) -> dict:
+    return await post("api/chat", {
+        "messages": messages,
+        "tools": tools,
+        "stream": False,
+    })
+
+async def chat_stream(
+        messages: list[dict],
+    ):
+    # Yields the raw NDJSON lines of the Ollama stream
+    async with httpx.AsyncClient(timeout = None) as client:
+        async with client.stream(
+            "POST",
+            urljoin(config["ollama"]["url"], "api/chat"),
+            json = {
+                "model": model,
+                "messages": messages,
+                "stream": True,
+            },
+        ) as response:
+            async for line in response.aiter_lines():
+                if line:
+                    yield line

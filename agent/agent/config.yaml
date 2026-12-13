@@ -1,12 +1,15 @@
 ollama:
   url: "http://ollama:11434"
-  llm: "ministral-3:8b-instruct-2512-q4_K_M"
+  llm: "qwen3.5:9b-q4_K_M"
 
 swissknife:
   url: "http://swissknife:8000"
 
 qdrant:
   url: "http://qdrant:6333"
+
+rerank:
+  max_docs: 5 # per search or lookup, among the relevant documents
 
 logs:
   path: "/logs"

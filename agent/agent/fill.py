@@ -47,7 +47,7 @@ async def fill(
         flavors: DataFrame,
         types: DataFrame,
         language: Languages = default_language,
-        threshold: float = .95, # centered cosine similarity from which 2 descriptions are duplicates
+        threshold: float = .9, # centered cosine similarity from which 2 descriptions are duplicates
     ) -> None:
     # Requires prefill: the mean vector of the language must already be stored
     collection_descriptions = f"description_{language}"

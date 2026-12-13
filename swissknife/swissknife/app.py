@@ -76,7 +76,7 @@ def check_regex(body: CheckRegexRequest):
 @app.post("/check_claims")
 def check_claims(body: CheckClaimsRequest):
     return respond(logit(
-        instruction="Is this claim strictly supported by the following documentation?",
+        instruction="Is this claim supported by the following documentation?",
         reference=body.documentation,
         candidates=body.candidates,
         reference_label="Documentation",

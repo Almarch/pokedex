@@ -30,6 +30,12 @@ spec:
               value: all
             - name: NVIDIA_DRIVER_CAPABILITIES
               value: all
+            # Same context for every caller (agent and Open WebUI tasks), so that
+            # the model is never reloaded and its KV cache is kept between calls
+            - name: OLLAMA_CONTEXT_LENGTH
+              value: "16384"
+            - name: OLLAMA_NUM_PARALLEL
+              value: "1"
           volumeMounts:
             - name: ollama-storage
               mountPath: /root/.ollama

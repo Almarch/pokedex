@@ -104,7 +104,7 @@ async def log_transaction(
     
     # Write log to file
     with open(filepath, "w") as f:
-        json.dump(log_entry, f, indent=2)
+        json.dump(log_entry, f, indent=2, ensure_ascii=False)
     
     # Log basic info to console
     log_message = f"{direction.upper()} {request_id}: {method} {path}"
@@ -149,58 +149,38 @@ async def proxy_endpoint(request: Request, path: str):
                 body=body
             )
 
-            agent = Agent(body_dict)
-            new_body_dict = await agent.process()
-            new_body_str = json.dumps(new_body_dict)
-            new_body = new_body_str.encode("utf-8")
+            # The agent streams its progress, then the final answer: the steps
+            # and the Ollama calls are traced in {request_id}_trace.json
+            agent = Agent(body_dict, request_id)
 
-            headers = {
-                "content-type": "application/json",
-                "accept": "*/*"
-            }
-
-            # Log the processed request
-            await log_transaction(
-                request_id=request_id,
-                direction="request_processed",
-                method=method,
-                path=path,
-                headers=headers,
-                body=new_body
-            )
-
-            # Utilisation de http_client.stream pour traiter la réponse en streaming
             async def stream_response():
                 collected_chunks = []
-                
-                async with http_client.stream(
-                    method=method,
-                    url=url,
-                    headers=headers,
-                    content=new_body,
-                    params=request.query_params
-                ) as ollama_response:
-                    # Capture response status and headers for logging
-                    response_status = ollama_response.status_code
-                    response_headers = dict(ollama_response.headers)
-                    
-                    async for chunk in ollama_response.aiter_bytes():
+                try:
+                    async for chunk in agent.run():
                         collected_chunks.append(chunk)
                         yield chunk
-                
-                # Stream completed - log the complete response
-                complete_response = b''.join(collected_chunks)
-                complete_text = complete_response.decode('utf-8', errors='replace')
-                
-                # Log the complete response as raw text
+                except Exception as e:
+                    logger.exception(f"Error in agent {request_id}")
+                    await log_transaction(
+                        request_id=request_id,
+                        direction="error",
+                        method=method,
+                        path=path,
+                        headers={},
+                        body={"error": str(e), "error_type": type(e).__name__},
+                        status_code=500
+                    )
+                    raise
+
+                # Stream completed - log the complete response, one entry per chunk
                 await log_transaction(
                     request_id=request_id,
                     direction="response_complete",
                     method=method,
                     path=path,
-                    headers=response_headers,
-                    body={"raw_text": complete_text[:10000] if len(complete_text) > 10000 else complete_text},
-                    status_code=response_status
+                    headers={},
+                    body=[json.loads(chunk) for chunk in collected_chunks],
+                    status_code=200
                 )
 
             return StreamingResponse(
