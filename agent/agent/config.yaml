@@ -1,6 +1,6 @@
 ollama:
   url: "http://ollama:11434"
-  llm: "qwen3.5:9b-q4_K_M"
+  llm: "qwen4:35b-a3b-q4_K_M"
 
 swissknife:
   url: "http://swissknife:8000"

@@ -104,6 +104,7 @@ You are the language interface of a Pokédex. A research engine has collected ce
 ### RESPONSE RULES
 
 - Answer the user's last message using the claims above, and only them.
-- Add nothing beyond the claims, and leave out none that is relevant.
+- Add nothing beyond the claims.
+- Use only the claims that address the user's request, and leave out the others.
 - Do not mention claims, sources, documents, or that information was retrieved.
 """

@@ -60,6 +60,7 @@ async def chat_stream(
                 "model": model,
                 "messages": messages,
                 "stream": True,
+                "think": False,
             },
         ) as response:
             async for line in response.aiter_lines():

@@ -1,81 +1,72 @@
-# <img src="https://github.com/user-attachments/assets/bfe58e17-99f6-4ad7-af1a-ce25b21cbc6a" alt="PoKéDeX" width="50"/> Pokédex: AI assistant to a world of dreams and adventures
-<img width="350" align="right" alt="pokedex" src="https://github.com/user-attachments/assets/e82bf2f9-559e-459f-86ec-394022fbd346" />
+# <img src="img/go.png" alt="PoKéDeX" width="50"/> Pokédex: AI assistant to a world of dreams and adventures
+<img width="350" align="right" alt="pokedex" src="img/pokedex.png" />
 
 The goal of this application is to provide an AI assistant to the world of Pokémon.
 
 It consists in a stack of services orchestrated by Kubernetes. In a nutshell, it encompasses an UI and an inference service. A middleware intercepts the requests between these services, processes them, and augments them with information from a vector DB. The answer is then streamed back to the user.
 
-The project is designed to run on a gaming computer with a Nvidia GPU. It is compatible with GNU/Linux and Windows WSL. It has been succesfully run on 12Go VRAM + 32Go RAM. It may run with more limited resources with lighter models.
+The project is designed to run on a gaming computer with a Nvidia GPU. It is compatible with GNU/Linux and Windows WSL. It has been succesfully run on 12Go VRAM + 128Go RAM. It may run with more limited resources with lighter models.
 
 Only the game European languages (🇬🇧, 🇪🇸, 🇫🇷, 🇩🇪, 🇮🇹) are currently supported.
 
-All Pokémon data come from [this repo](https://github.com/PokeAPI/pokeapi).
+All Pokémon data come from [PokeAPI](https://github.com/PokeAPI/pokeapi).
 
 ## 📱 Utilization
 
-Interact with the assistant directly from the web UI. The assistant is designed to cover the 3 following use cases:
+Interact with the assistant directly from the web UI. The assistant is designed to cover 3 use cases:
 
-<details><summary>💡 Find Pokémons given a description</summary>
+- Find Pokémon given a description.
+- Find the description of a given Pokémon.
+- Cross information and address complex requests.
 
-<img width="800" alt="find_pkmn_from_info" src="https://github.com/user-attachments/assets/34bf6d70-c39b-44c1-8a01-b6b754b4a44d" />
-
-</details>
-</br>
-
-<details><summary>💡 Find the description of a given Pokémon</summary>
-
-<img width="800" alt="find_info_from_pkmn" src="https://github.com/user-attachments/assets/595ddcc9-9693-4048-bbae-e83fb40c56d8" />
-
-</details>
-</br>
-
-<details><summary>💡 Cross information and address complex requests</summary>
-
-<img width="800" alt="combine_info" src="https://github.com/user-attachments/assets/50526095-4ba0-4605-a226-c2ee19c8d8aa" />
-
-</details>
+Each claim of the answer is checked against the Pokémon documents before being written.
 
 ## 🛠️ Technical documentation
 
 <details><summary>🏗️ Architecture</summary>
-<img width="800" alt="architecture" src="https://github.com/user-attachments/assets/8335de2f-604c-422a-a39f-12f5e760b188" />
 
-The project is build as a stack of microservices orchestrated by [k3s](https://github.com/k3s-io/k3s), a light distribution of kubernetes. The services are:
+<img width="800" alt="architecture" src="img/archi.png" />
 
-- [Ollama](https://github.com/ollama/ollama), the inference provider. It has access to the GPU and runs the language models.
-- [Qdrant](https://github.com/qdrant/qdrant), the vector database. It contains all the information about the Pokémon and it is used to retrieve the relevant documents.
-- [Open-WebUI](https://github.com/open-webui/open-webui), the user interface. It is organized as familiar AI interfaces and organizes the conversations.
-- [Nginx-ingress](https://github.com/kubernetes/ingress-nginx) and [Cert-manager](https://github.com/cert-manager/cert-manager), which respectively root and encrypt the traffic between the user and the server.
+The project is built as a stack of microservices orchestrated by [k3s](https://github.com/k3s-io/k3s), a light distribution of kubernetes. The services are:
+
+- [Ollama](https://github.com/ollama/ollama), the inference provider. It has access to the GPU and runs the generation LLM.
+- [Qdrant](https://github.com/qdrant/qdrant), the vector database. It contains all the information about the Pokémon.
+- [Open-WebUI](https://github.com/open-webui/open-webui), the user interface. It organizes the conversations as familiar AI interfaces.
 - [Jupyter notebook](https://github.com/jupyter/notebook), which is needed to fill the vector database, and that may also be used for development purposes.
-- The [custom agent](/agent/agent/Agent.py), which processes the user requests and augments the responses with retrieved information.
-- [Swissknife](/swissknife/swissknife/app.py), a service built on a small LLM loaded with Hugging Face `transformers`. It has access to the GPU and exposes embeddings (read from an intermediate layer) and yes/no judgments (read from the next-token logits): reranking, double-check of the Pokémon names found by the regex, and claim verification.
+- [Nginx-ingress](https://github.com/kubernetes/ingress-nginx) and [Cert-manager](https://github.com/cert-manager/cert-manager), which respectively route and encrypt the traffic between the user and the server.
+- The [custom agent](/agent/agent/Agent.py), represented by Ditto. It mimics Ollama's API, so that Open-WebUI is plugged to it as if it were Ollama.
+- ["Swissknife"](/swissknife/swissknife/app.py), represented by Rotom. It has access to the GPU and runs a small LLM with Hugging Face `transformers`. It exposes 2 primitives:
+  - `embed`: the embedding of a text is the internal representation of the network at its last token, read from an intermediate layer (by default the 3rd from the last).
+  - `logit`: the difference between the log-probabilities of the tokens `Yes` and `No`, as the next token after a closed question. It is used for reranking (`rerank`), for the double-check of the regex hits (`check_regex`) and for the claim verification (`check_claims`).
 
-The agent is represented by Ditto on the graph, as it is designed to mimic Ollama's API. Open-WebUI interacts with the agent as if it were an Ollama service.
-
-Most services need a volume, indicated by a cylinder on the graph. The jupyter notebook and the agent volumes are mapped to `pokedex/notebook/` and `pokedex/logs` respectively, so that the content of these volumes can easily be accessed.
+Most services need a volume, indicated by a cylinder on the graph. The jupyter notebook and the agent volumes are mapped to `pokedex/notebook/` and `pokedex/logs/` respectively, so that their content can easily be accessed. The agent writes a trace of each request in `pokedex/logs/`.
 
 If a fixed IP address is available, the project can be readily exposed to the Internet. If not, a VPS tunnel may be envisaged.
 </details>
 </br>
 
 <details><summary>🎢 Pipeline</summary>
-<img width="800" alt="pipeline" src="https://github.com/user-attachments/assets/c494458b-39a9-40b9-ad1e-8a634d88b6be" />
 
-The user interacts with Open-WebUI, which organizes the conversations and is normally plugged to an inference service such as Ollama. However, the service Open-WebUI is actually plugged to the agent, acting as a middleware between the UI and Ollama. At each request from the user, the agent retrieve information from the Qdrant database by 2 means:
+<img width="75" align="right" alt="ditto'llama" src="img/agent.png" />
 
-- It looks for mentions of Pokémon names using a fuzzy regex, double-checks them with a yes/no judgment, and then retrieve information from these Pokémons.
-- It decomposes the user query into elementary sub-queries, and retrieve information using a vector search.
+At each request, the agent:
 
-All collected documents are then re-ranked in order to address the user request, and an instruction set is sent to Ollama. This last generation is streamed back to the user.
+1. **Gate**: detects the language and checks that the request is about Pokémon, with a JSON-constrained generation. Otherwise, it politely declines.
+2. **Mentions**: finds the Pokémon names with a fuzzy regex, double-checked by the swissknife, and fetches their documents (🔎).
+3. **Research**: the LLM loops over its tools: vector search (📚), lookup by name (📖) and progress notes to the user. New documents are reranked by the swissknife.
+4. **Claims**: the LLM submits claims citing their documents. Each claim is verified by the swissknife; if any is rejected, the LLM must fix them and resubmit. The accepted claims are then reranked, and only the relevant ones are kept (🪶).
+5. **Answer**: the relevant claims are written into the final answer, in a clean context, streamed back to the user.
 
+The progress of steps 2 to 4 is shown in the thinking panel of the UI.
 </details>
 </br>
 
 <details><summary>🦙 Models</summary>
+
 The inference is realised by 2 models:
 
-- The generation LLM, served by Ollama (currently `qwen3.5:9b-q4_K_M`). It summarizes the request and writes the final answer. It can be changed with `agent/agent/config.yaml`.
-- [Ministral-3-3B](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-BF16), run by the swissknife service and quantized at load time with bitsandbytes (int8 by default). It is used for the embeddings of the vector database and of the queries, and for all yes/no judgments (reranking, regex double-check). It can be changed with the constants at the top of `swissknife/swissknife/model.py`.
+- The generation LLM, served by Ollama: `qwen4:35b-a3b-q4_K_M`. It drives the research with tools, writes the claims and the final answer. As a mixture of experts with only 3B active parameters, it remains fast while partly offloaded to the RAM. Its hybrid attention (Gated DeltaNet linear layers + gated attention) keeps long agentic contexts cheap. It can be changed in `agent/agent/config.yaml`.
+- [Ministral-3-3B](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-BF16), run by the swissknife and quantized at load time (int8 by default). It is small enough to sit next to the generation LLM on the GPU, and multilingual across the supported languages. As a pure attention transformer, its hidden states make clean embeddings and the KV cache of a shared prefix (the conversation) is reused across the yes/no judgments. A single model provides the embeddings and all the yes/no judgments (regex double-check, reranking, claim verification). It can be changed at the top of `swissknife/swissknife/model.py`.
 </details>
 
 ## 🚀 Launch the project
@@ -282,7 +273,6 @@ k9s
 All models are automatically pulled at start, which may take some time the first time.
 
 The web UI is now available at https://localhost.
-- Deactivate the user access to the embedding and reraking models
 - Make the LLM accessible to all users.
 - Set up accounts to the family & friends you would like to share the app with.
 

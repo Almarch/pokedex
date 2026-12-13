@@ -338,5 +338,13 @@ class Agent():
                 "Rejected claims:\n" + "\n".join(rejected) + "\n"
                 "Fix or drop the rejected claims, search more if needed, then submit the whole list again."
             ), None
-        self.claims = [claim["claim"] for claim in claims]
-        return "Claims accepted.", f"🪶 {len(claims)} claims elaborated\n\n"
+        # Supported claims may still be off-topic: only the relevant ones reach the answer
+        relevance = await rerank(self.conversation, [claim["claim"] for claim in claims])
+        self.trace(
+            "claims_rerank",
+            claims = [{"claim": claim["claim"], "score": score} for claim, score in zip(claims, relevance)],
+        )
+        self.claims = [claim["claim"] for claim, score in zip(claims, relevance) if score > 0]
+        if not self.claims:
+            return "Failure to submit: none of the claims is relevant to the user's request. Search more, then submit again.", None
+        return "Claims accepted.", f"🪶 {len(self.claims)} claims elaborated\n\n"
