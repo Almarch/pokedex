@@ -1,67 +1,54 @@
 from .config import config
 from urllib.parse import urljoin
-import json
 import httpx
 
-async def pull() -> None:
-    async with httpx.AsyncClient() as client:
-        for model in [
-            config["ollama"]["llm"],
-            config["ollama"]["embedding"],
-            config["ollama"]["reranking"],
-        ]:
-            await client.post(
-                urljoin(config["ollama"]["url"], "api/pull"),
-                json= {
-                    "name": model,
-                },
-            )
+model = config["ollama"]["llm"]
 
-async def generate(
-        prompt: str,
-        format: type = None,
-        temperature: float = 0,
-        model: str = config["ollama"]["llm"],
-    ) -> str:
-    async with httpx.AsyncClient() as client:
+async def pull() -> None:
+    async with httpx.AsyncClient(timeout = None) as client:
+        await client.post(
+            urljoin(config["ollama"]["url"], "api/pull"),
+            json= {
+                "name": model,
+            },
+        )
+
+async def post(
+        endpoint: str,
+        body: dict,
+    ) -> dict:
+    async with httpx.AsyncClient(timeout = None) as client:
         response = await client.post(
-            urljoin(config["ollama"]["url"], "api/generate"),
+            urljoin(config["ollama"]["url"], endpoint),
+            json = {"model": model, **body},
+        )
+    return response.json()
+
+async def chat(
+        messages: list[dict],
+        tools: list[dict],
+    ) -> dict:
+    return await post("api/chat", {
+        "messages": messages,
+        "tools": tools,
+        "stream": False,
+    })
+
+async def chat_stream(
+        messages: list[dict],
+    ):
+    # Yields the raw NDJSON lines of the Ollama stream
+    async with httpx.AsyncClient(timeout = None) as client:
+        async with client.stream(
+            "POST",
+            urljoin(config["ollama"]["url"], "api/chat"),
             json = {
                 "model": model,
-                "prompt": prompt,
-                "format": format,
-                "stream": False,
-                "temperature": temperature,
+                "messages": messages,
+                "stream": True,
+                "think": False,
             },
-            timeout = None,
-        )
-    return response.json()["response"]
-
-async def typed_gen(
-        prompt: str,
-        format: type,
-        model: str = None
-    ) -> dict:
-    res = await generate(
-            prompt = prompt,
-            format = format.model_json_schema(),
-            **({"model": model} if model else {}),
-        )
-
-    return json.loads(res)
-
-async def embed(
-        prompt: str,
-    ) -> list[float]:
-    
-    async with httpx.AsyncClient() as client:
-        response = await client.post(
-            config["ollama"]["url"] + "/api/embeddings",
-            json = {
-                "model": config["ollama"]["embedding"],
-                "prompt": prompt,
-            },
-            timeout = None,
-        )
-    return response.json()["embedding"]
-
+        ) as response:
+            async for line in response.aiter_lines():
+                if line:
+                    yield line
