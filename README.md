@@ -21,6 +21,12 @@ Interact with the assistant directly from the web UI. The assistant is designed 
 
 Each claim of the answer is checked against the Pokémon documents before being written.
 
+<details><summary>🔎 Example</summary>
+
+<img width="830" height="698" alt="image" src="https://github.com/user-attachments/assets/2a9c3312-0c25-4d6d-96dd-1c32b0bdcdfb" />
+
+</details>
+
 ## 🛠️ Technical documentation
 
 <details><summary>🏗️ Architecture</summary>
