@@ -249,14 +249,15 @@ class Agent():
     async def collect(
             self,
             docs: list[dict],
+            reference: str,
             step: str,
             **data
         ) -> tuple[str, list[int]]:
-        # Reranks the unseen documents against the conversation, then registers the relevant ones
+        # Reranks the unseen documents against the reference, then registers the relevant ones
         seen = sorted({self.ids[doc["qdrant_id"]] for doc in docs if doc["qdrant_id"] in self.ids})
         new = [doc for doc in docs if doc["qdrant_id"] not in self.ids]
         texts = [pokemon_synthese(doc, self.language) for doc in new]
-        scores = await rerank(self.conversation, texts) if new else []
+        scores = await rerank(reference, texts) if new else []
         relevant = [doc for score, doc in sorted(zip(scores, new), key = lambda x: -x[0]) if score > 0]
         relevant = relevant[:config["rerank"]["max_docs"]]
         ids = self.add(relevant)
@@ -281,7 +282,7 @@ class Agent():
             self,
             query: str,
         ) -> tuple[str, str]:
-        result, ids = await self.collect(await vector_search([query], self.language), "search", query = query)
+        result, ids = await self.collect(await vector_search([query], self.language), f"user: {query}", "search", query = query)
         return result, f"📚 {len(ids)} documents found\n\n"
 
     async def lookup(
@@ -297,7 +298,7 @@ class Agent():
             if suggestions:
                 result += " Did you mean: " + ", ".join(suggestions) + "?"
             return result, None
-        result, ids = await self.collect(docs, "lookup", name = name)
+        result, ids = await self.collect(docs, self.conversation, "lookup", name = name)
         return result, f"📖 {name}: {len(ids)} documents\n\n"
 
     async def feed(

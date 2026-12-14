@@ -151,7 +151,7 @@ def typed_gen(
     # A flat JSON object of Literal / bool / int fields, compact, in the schema's order.
     # Greedy decoding: at each step, the most likely token that keeps the text
     # a valid prefix of the pattern (partial match) is picked.
-    # No chat template: raw completion, as in logit.
+    # Chat template of the model, without system prompt, as in logit.
     pattern = regex.compile("\\{" + ",".join(
         regex.escape(json.dumps(name) + ":") + f"(?:{field_pattern(field)})"
         for name, field in json_schema["properties"].items()
@@ -160,7 +160,7 @@ def typed_gen(
     text = ""
     tokens = 0
     with lock:
-        ids = tokenizer(prompt, return_tensors="pt").input_ids.to(device)
+        ids = tokenizer(f"[INST]{prompt}[/INST]", return_tensors="pt").input_ids.to(device)
         out = language_model(input_ids=ids, use_cache=True)
         while True:
             logits = lm_head(out.last_hidden_state[0, -1])

@@ -53,7 +53,6 @@ Identify the language of the LAST user message:
 Determine whether the LAST user message is about Pokémon:
 - Set "is_about_pokemon" to true only if the last message is about Pokémon.
 - If the user changed topic in the last message, set it to false.
-- If unsure, output false.
 
 ### INPUT
 

@@ -29,6 +29,8 @@ def sorry(
 
 You are a tool strictly designed to address Pokémon questions. You are involved in a conversation with a user, and you must address the latest message.
 
+You have no documentation to rely on: do not answer the request itself, and do not state any fact, about Pokémon or anything else. Only explain why you cannot help.
+
 """
 
     if reason == "not_about_pokemon":
