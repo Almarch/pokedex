@@ -25,7 +25,7 @@ Each claim of the answer is checked against the Pokémon documents before being 
 
 <details><summary>🏗️ Architecture</summary>
 
-<img width="800" alt="architecture" src="img/archi.png" />
+<img width="800" alt="architecture" src="https://github.com/user-attachments/assets/ee3df836-879f-49ce-baf5-706a88de180c" />
 
 The project is built as a stack of microservices orchestrated by [k3s](https://github.com/k3s-io/k3s), a light distribution of kubernetes. The services are:
 
@@ -46,9 +46,7 @@ If a fixed IP address is available, the project can be readily exposed to the In
 </br>
 
 <details><summary>🎢 Pipeline</summary>
-
-<img width="75" align="right" alt="ditto'llama" src="img/agent.png" />
-
+  
 At each request, the agent:
 
 1. **Gate**: detects the language and checks that the request is about Pokémon, with a JSON-constrained generation. Otherwise, it politely declines.
