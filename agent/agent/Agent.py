@@ -214,6 +214,10 @@ class Agent():
         functions = {"search": self.search, "lookup": self.lookup, "feed": self.feed, "submit_claims": self.submit_claims}
         while True:
             response = await chat(messages, tools)
+            # Ollama drops the turns whose tool calls it fails to parse: the same turn is sampled again
+            if "message" not in response:
+                self.trace("ollama_error", error = response.get("error"))
+                continue
             message = response["message"]
             messages.append(message)
             self.trace(
