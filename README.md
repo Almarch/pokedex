@@ -70,7 +70,7 @@ The progress of steps 2 to 4 is shown in the thinking panel of the UI.
 
 The inference is realised by 2 models:
 
-- The generation LLM, served by Ollama: `qwen4:35b-a3b-q4_K_M`. It drives the research with tools, writes the claims and the final answer. As a mixture of experts with only 3B active parameters, it remains fast while partly offloaded to the RAM. Its hybrid attention (Gated DeltaNet linear layers + gated attention) keeps long agentic contexts cheap. It can be changed in `agent/agent/config.yaml`.
+- [Qwen4-35B-A3B](https://ollama.com/library/qwen4), the generation LLM served by Ollama (`qwen4:35b-a3b-q4_K_M`). It drives the research with tools, writes the claims and the final answer. As a mixture of experts with only 3B active parameters, it remains fast while partly offloaded to the RAM. Its hybrid attention (Gated DeltaNet linear layers + gated attention) keeps long agentic contexts cheap. It can be changed in `agent/agent/config.yaml`.
 - [Ministral-3-3B](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-BF16), run by the swissknife and quantized at load time (int8 by default). It is small enough to sit next to the generation LLM on the GPU, and multilingual across the supported languages. As a pure attention transformer, its hidden states make clean embeddings and the KV cache of a shared prefix (the conversation) is reused across the yes/no judgments. A single model provides the embeddings, all the yes/no judgments (regex double-check, reranking, claim verification) and the gate. It can be changed at the top of `swissknife/swissknife/model.py`.
 </details>
 
