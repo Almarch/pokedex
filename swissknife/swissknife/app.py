@@ -1,10 +1,11 @@
 import logging
+import time
 from fastapi import FastAPI
 from pydantic import BaseModel
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
-from .model import embed, logit, EOL_TEMPLATE, LAYER_FROM_LAST
+from .model import embed, logit, typed_gen, EOL_TEMPLATE, LAYER_FROM_LAST
 
 app = FastAPI(title="Swissknife")
 
@@ -20,6 +21,10 @@ class LogitRequest(BaseModel):
     candidates: list[str]
     reference_label: str = "Reference"
     candidate_label: str = "Candidate"
+
+class TypedGenRequest(BaseModel):
+    prompt: str
+    json_schema: dict
 
 class ScoreRequest(BaseModel):
     candidates: list[str]
@@ -52,6 +57,12 @@ def embed_endpoint(body: EmbedRequest):
 @app.post("/logit")
 def logit_endpoint(body: LogitRequest):
     return {"logprobs": logit(**body.model_dump())}
+
+@app.post("/typed_gen")
+def typed_gen_endpoint(body: TypedGenRequest):
+    start = time.perf_counter()
+    output, tokens = typed_gen(body.prompt, body.json_schema)
+    return {"output": output, "tokens": tokens, "duration": time.perf_counter() - start}
 
 @app.post("/rerank")
 def rerank(body: RerankRequest):

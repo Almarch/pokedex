@@ -27,6 +27,14 @@ async def embed(
     centered = await embed(texts, scaled = False) - await get_mean(language)
     return centered / np.linalg.norm(centered, axis = 1, keepdims = True)
 
+async def typed_gen(
+        prompt: str,
+        format: type,
+    ) -> tuple[dict, dict]:
+    # Returns the parsed output and the raw response (for its metrics)
+    response = await post("typed_gen", {"prompt": prompt, "json_schema": format.model_json_schema()})
+    return response["output"], response
+
 async def rerank(
         conversation: str,
         candidates: list[str],

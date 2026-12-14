@@ -1,4 +1,4 @@
-from .ollama import typed_gen
+from .swissknife import typed_gen
 from pydantic import BaseModel
 from typing import Literal
 from .config import Languages

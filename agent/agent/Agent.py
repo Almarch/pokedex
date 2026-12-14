@@ -156,7 +156,7 @@ class Agent():
 
         result, response = await gate(self.conversation)
         self.language = result["language"]
-        self.trace("gate", **result, **metrics(response))
+        self.trace("gate", **result, tokens = response["tokens"], duration = response["duration"])
 
         if not result["is_about_pokemon"]:
             messages = [{"role": "system", "content": sorry("not_about_pokemon")}] + self.messages

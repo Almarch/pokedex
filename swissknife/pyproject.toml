@@ -8,7 +8,7 @@ packages = ["swissknife"]
 [project]
 name = "swissknife"
 version = "0.0.0"
-description = "Embedding and yes/no judgment service built on a dissected LLM"
+description = "Embedding, yes/no judgment and typed generation service built on a dissected LLM"
 requires-python = ">=3.10"
 dependencies = [
     "fastapi",
@@ -17,4 +17,5 @@ dependencies = [
     "transformers==5.27.0",
     "accelerate==1.16.0",
     "bitsandbytes==0.50.2",
+    "regex",
 ]

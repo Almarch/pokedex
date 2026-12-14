@@ -1,6 +1,5 @@
 from .config import config
 from urllib.parse import urljoin
-import json
 import httpx
 
 model = config["ollama"]["llm"]
@@ -24,19 +23,6 @@ async def post(
             json = {"model": model, **body},
         )
     return response.json()
-
-async def typed_gen(
-        prompt: str,
-        format: type,
-    ) -> tuple[dict, dict]:
-    # Returns the parsed output and the raw Ollama response (for its metrics)
-    response = await post("api/generate", {
-        "prompt": prompt,
-        "format": format.model_json_schema(),
-        "stream": False,
-        "options": {"temperature": 0},
-    })
-    return json.loads(response["response"]), response
 
 async def chat(
         messages: list[dict],

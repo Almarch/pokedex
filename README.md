@@ -35,9 +35,10 @@ The project is built as a stack of microservices orchestrated by [k3s](https://g
 - [Jupyter notebook](https://github.com/jupyter/notebook), which is needed to fill the vector database, and that may also be used for development purposes.
 - [Nginx-ingress](https://github.com/kubernetes/ingress-nginx) and [Cert-manager](https://github.com/cert-manager/cert-manager), which respectively route and encrypt the traffic between the user and the server.
 - The [custom agent](/agent/agent/Agent.py), represented by Ditto. It mimics Ollama's API, so that Open-WebUI is plugged to it as if it were Ollama.
-- ["Swissknife"](/swissknife/swissknife/app.py), represented by Rotom. It has access to the GPU and runs a small LLM with Hugging Face `transformers`. It exposes 2 primitives:
+- ["Swissknife"](/swissknife/swissknife/app.py), represented by Rotom. It has access to the GPU and runs a small LLM with Hugging Face `transformers`. It exposes 3 primitives:
   - `embed`: the embedding of a text is the internal representation of the network at its last token, read from an intermediate layer (by default the 3rd from the last).
   - `logit`: the difference between the log-probabilities of the tokens `Yes` and `No`, as the next token after a closed question. It is used for reranking (`rerank`), for the double-check of the regex hits (`check_regex`) and for the claim verification (`check_claims`).
+  - `typed_gen`: a greedy generation constrained to a flat JSON object of `Literal`, `bool` and `int` fields. The JSON schema is turned into a regex, and at each step the most likely token that keeps the text a valid prefix of the regex is picked. It is used for the gate.
 
 Most services need a volume, indicated by a cylinder on the graph. The jupyter notebook and the agent volumes are mapped to `pokedex/notebook/` and `pokedex/logs/` respectively, so that their content can easily be accessed. The agent writes a trace of each request in `pokedex/logs/`.
 
@@ -49,7 +50,7 @@ If a fixed IP address is available, the project can be readily exposed to the In
   
 At each request, the agent:
 
-1. **Gate**: detects the language and checks that the request is about Pokémon, with a JSON-constrained generation. Otherwise, it politely declines.
+1. **Gate**: detects the language and checks that the request is about Pokémon, with a JSON-constrained generation by the swissknife. Otherwise, it politely declines.
 2. **Mentions**: finds the Pokémon names with a fuzzy regex, double-checked by the swissknife, and fetches their documents (🔎).
 3. **Research**: the LLM loops over its tools: vector search (📚), lookup by name (📖) and progress notes to the user. New documents are reranked by the swissknife.
 4. **Claims**: the LLM submits claims citing their documents. Each claim is verified by the swissknife; if any is rejected, the LLM must fix them and resubmit. The accepted claims are then reranked, and only the relevant ones are kept (🪶).
@@ -64,7 +65,7 @@ The progress of steps 2 to 4 is shown in the thinking panel of the UI.
 The inference is realised by 2 models:
 
 - The generation LLM, served by Ollama: `qwen4:35b-a3b-q4_K_M`. It drives the research with tools, writes the claims and the final answer. As a mixture of experts with only 3B active parameters, it remains fast while partly offloaded to the RAM. Its hybrid attention (Gated DeltaNet linear layers + gated attention) keeps long agentic contexts cheap. It can be changed in `agent/agent/config.yaml`.
-- [Ministral-3-3B](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-BF16), run by the swissknife and quantized at load time (int8 by default). It is small enough to sit next to the generation LLM on the GPU, and multilingual across the supported languages. As a pure attention transformer, its hidden states make clean embeddings and the KV cache of a shared prefix (the conversation) is reused across the yes/no judgments. A single model provides the embeddings and all the yes/no judgments (regex double-check, reranking, claim verification). It can be changed at the top of `swissknife/swissknife/model.py`.
+- [Ministral-3-3B](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-BF16), run by the swissknife and quantized at load time (int8 by default). It is small enough to sit next to the generation LLM on the GPU, and multilingual across the supported languages. As a pure attention transformer, its hidden states make clean embeddings and the KV cache of a shared prefix (the conversation) is reused across the yes/no judgments. A single model provides the embeddings, all the yes/no judgments (regex double-check, reranking, claim verification) and the gate. It can be changed at the top of `swissknife/swissknife/model.py`.
 </details>
 
 ## 🚀 Launch the project

@@ -1,7 +1,9 @@
+import json
 import logging
 import threading
 from collections import OrderedDict
 
+import regex
 import torch
 from transformers import AutoTokenizer, BitsAndBytesConfig, Mistral3ForConditionalGeneration
 
@@ -13,6 +15,7 @@ LAYER_FROM_LAST = 3
 EOL_TEMPLATE = 'This sentence: "{text}" means in one word:"'
 PREFIX_CACHE_SIZE = 4
 EMBED_BATCH_SIZE = 16
+INTEGER_PATTERN = r"-?(0|[1-9]\d{0,9})" # at most 10 digits, so that the generation ends
 
 quantization = {
     "bf16": None,
@@ -48,6 +51,9 @@ logger.info(f"Yes token: {yes_id} {tokenizer.decode(yes_id)!r}, No token: {no_id
 
 # The Yes / No rows of lm_head in float32: bf16 logits are rounded to steps of 0.125 or more
 yes_no_weight = lm_head.weight[[yes_id, no_id]].float()
+
+# The text of each token alone, to test it against the typed_gen pattern
+token_texts = [tokenizer.decode([i]) for i in range(len(tokenizer))]
 
 lock = threading.Lock()
 prefix_cache = OrderedDict()
@@ -120,3 +126,53 @@ def logit(
             logsumexp = lm_head(hidden).float().logsumexp(-1).item()
             results.append({"Yes": yes - logsumexp, "No": no - logsumexp})
     return results
+
+
+def field_pattern(schema: dict) -> str:
+    if "anyOf" in schema:
+        return "|".join(field_pattern(s) for s in schema["anyOf"])
+    if "enum" in schema:
+        return "|".join(regex.escape(json.dumps(v)) for v in schema["enum"])
+    if "const" in schema:
+        return regex.escape(json.dumps(schema["const"]))
+    if schema.get("type") == "boolean":
+        return "true|false"
+    if schema.get("type") == "integer":
+        return INTEGER_PATTERN
+    raise ValueError(f"Unsupported field: {schema}")
+
+
+@torch.inference_mode()
+def typed_gen(
+        prompt: str,
+        json_schema: dict,
+    ) -> tuple[dict, int]:
+    # A flat JSON object of Literal / bool / int fields, compact, in the schema's order.
+    # Greedy decoding: at each step, the most likely token that keeps the text
+    # a valid prefix of the pattern (partial match) is picked.
+    # No chat template: raw completion, as in logit.
+    pattern = regex.compile("\\{" + ",".join(
+        regex.escape(json.dumps(name) + ":") + f"(?:{field_pattern(field)})"
+        for name, field in json_schema["properties"].items()
+    ) + "\\}")
+
+    text = ""
+    tokens = 0
+    with lock:
+        ids = tokenizer(prompt, return_tensors="pt").input_ids.to(device)
+        out = language_model(input_ids=ids, use_cache=True)
+        while True:
+            logits = lm_head(out.last_hidden_state[0, -1])
+            for token in logits.argsort(descending=True).tolist():
+                if pattern.fullmatch(text + token_texts[token], partial=True):
+                    break
+            text += token_texts[token]
+            tokens += 1
+            if pattern.fullmatch(text):
+                break
+            out = language_model(
+                input_ids=torch.tensor([[token]], device=device),
+                past_key_values=out.past_key_values,
+                use_cache=True,
+            )
+    return json.loads(text), tokens
