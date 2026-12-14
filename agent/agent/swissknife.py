@@ -42,10 +42,10 @@ async def rerank(
     return (await post("rerank", {"conversation": conversation, "candidates": candidates}))["scores"]
 
 async def check_regex(
-        request: str,
-        candidates: list[str],
+        hits: list[tuple[str, str, str]],
     ) -> list[float]:
-    return (await post("check_regex", {"request": request, "candidates": candidates}))["scores"]
+    hits = [{"name": name, "word": word, "sentence": sentence} for name, word, sentence in hits]
+    return (await post("check_regex", {"hits": hits}))["scores"]
 
 async def check_claims(
         documentation: str,

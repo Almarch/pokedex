@@ -33,8 +33,14 @@ class ScoreRequest(BaseModel):
 class RerankRequest(ScoreRequest):
     conversation: str
 
-class CheckRegexRequest(ScoreRequest):
-    request: str
+class Hit(BaseModel):
+    name: str
+    word: str
+    sentence: str
+
+class CheckRegexRequest(BaseModel):
+    hits: list[Hit]
+    score: bool = True
 
 class CheckClaimsRequest(ScoreRequest):
     documentation: str
@@ -67,7 +73,7 @@ def typed_gen_endpoint(body: TypedGenRequest):
 @app.post("/rerank")
 def rerank(body: RerankRequest):
     return respond(logit(
-        instruction="Is the following document relevant to the conversation?",
+        instruction="Does the following document answer the user's request?",
         reference=body.conversation,
         candidates=body.candidates,
         reference_label="Conversation",
@@ -76,13 +82,18 @@ def rerank(body: RerankRequest):
 
 @app.post("/check_regex")
 def check_regex(body: CheckRegexRequest):
-    return respond(logit(
-        instruction="Is the following Pokémon explicitly mentioned in the user's request?",
-        reference=body.request,
-        candidates=body.candidates,
-        reference_label="Request",
-        candidate_label="Pokémon",
-    ), body.score)
+    # The question is about the matched word, within its sentence
+    logprobs = []
+    for hit in body.hits:
+        question = f'In the sentence above, does the word "{hit.word}" refer to the Pokémon {hit.name}?'
+        logprobs += logit(
+            instruction=question,
+            reference=hit.sentence,
+            candidates=[question],
+            reference_label="Sentence",
+            candidate_label="Question",
+        )
+    return respond(logprobs, body.score)
 
 @app.post("/check_claims")
 def check_claims(body: CheckClaimsRequest):

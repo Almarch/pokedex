@@ -96,10 +96,11 @@ def logit(
         reference_label: str = "Reference",
         candidate_label: str = "Candidate",
     ) -> list[dict]:
-    # No chat template: raw completion, the next token after "Answer Yes or No:\n" is the answer.
+    # Chat template of the model, without system prompt: <s>[INST]user[/INST]assistant.
+    # The question is repeated at the end of the user turn; the first token of the assistant turn is the answer.
     # The prefix is cached; each candidate is a branch scored on top of it, one at a time.
     # Prefix and branches are tokenized separately so that the boundary never shifts.
-    prefix = f"{instruction}\n\n{reference_label}:\n{reference}\n\n{candidate_label}:\n"
+    prefix = f"[INST]{instruction}\n\n{reference_label}:\n{reference}\n\n{candidate_label}:\n"
 
     results = []
     with lock:
@@ -112,7 +113,7 @@ def logit(
         cache = prefix_cache[prefix]
 
         for candidate in candidates:
-            branch = tokenizer.encode(f"{candidate}\n\nAnswer Yes or No:\n", add_special_tokens=False)
+            branch = tokenizer.encode(f"{candidate}\n\n{instruction} Answer Yes or No.[/INST]", add_special_tokens=False)
             out = language_model(
                 input_ids=torch.tensor([branch], device=device),
                 past_key_values=cache,

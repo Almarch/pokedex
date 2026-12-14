@@ -181,16 +181,16 @@ class Agent():
     async def research(self):
         # Pokémon explicitly mentioned: regex hits double-checked by swissknife
         hits = await regex_search("\n".join(msg["content"] for msg in self.messages), self.language)
-        scores = await check_regex(self.conversation, hits) if hits else []
-        mentioned = [p for p, score in zip(hits, scores) if score > 0]
+        scores = await check_regex(hits) if hits else []
+        mentioned = list(dict.fromkeys(name for (name, _, _), score in zip(hits, scores) if score > 0))
         ids = self.add(await name_search(mentioned, self.language)) if mentioned else []
         self.trace(
             "regex",
             hits = [
                 {
-                    "name": hit, "score": score,
-                    "mentioned": score > 0
-                } for hit, score in zip(hits, scores)
+                    "name": name, "word": word, "sentence": sentence,
+                    "score": score, "mentioned": score > 0
+                } for (name, word, sentence), score in zip(hits, scores)
             ],
             documents =[
                 {
@@ -291,7 +291,7 @@ class Agent():
         docs = await name_search([name], self.language)
         if not docs:
             # Typos are frequent: suggest the close names
-            suggestions = await regex_search(name, self.language)
+            suggestions = list(dict.fromkeys(hit[0] for hit in await regex_search(name, self.language)))
             self.trace("lookup", name = name, suggestions = suggestions)
             result = f"Unknown Pokémon name: {name}."
             if suggestions:
