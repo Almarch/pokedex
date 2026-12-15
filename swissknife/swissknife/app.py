@@ -5,22 +5,23 @@ from pydantic import BaseModel
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
-from .model import embed, logit, typed_gen, EOL_TEMPLATE, LAYER_FROM_LAST
+from .model import embed, logit, typed_gen
 
 app = FastAPI(title="Swissknife")
 
 
+# None fields are left out, so that the defaults of model.py apply
 class EmbedRequest(BaseModel):
     texts: list[str]
-    template: str = EOL_TEMPLATE
-    layer_from_last: int = LAYER_FROM_LAST
+    template: str | None = None
+    layer_from_last: int | None = None
 
 class LogitRequest(BaseModel):
     instruction: str
     reference: str
     candidates: list[str]
-    reference_label: str = "Reference"
-    candidate_label: str = "Candidate"
+    reference_label: str | None = None
+    candidate_label: str | None = None
 
 class TypedGenRequest(BaseModel):
     prompt: str
@@ -57,12 +58,12 @@ def health():
 
 @app.post("/embed")
 def embed_endpoint(body: EmbedRequest):
-    vectors = embed(body.texts, body.template, body.layer_from_last)
+    vectors = embed(**body.model_dump(exclude_none=True))
     return {"vectors": vectors, "dim": len(vectors[0]) if vectors else 0}
 
 @app.post("/logit")
 def logit_endpoint(body: LogitRequest):
-    return {"logprobs": logit(**body.model_dump())}
+    return {"logprobs": logit(**body.model_dump(exclude_none=True))}
 
 @app.post("/typed_gen")
 def typed_gen_endpoint(body: TypedGenRequest):

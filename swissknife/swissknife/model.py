@@ -12,10 +12,23 @@ logger = logging.getLogger("swissknife")
 MODEL = "mistralai/Ministral-3-3B-Instruct-2512-BF16"
 QUANTIZATION = "int8" # bf16 | int8 | nf4
 LAYER_FROM_LAST = 3
-EOL_TEMPLATE = 'This sentence: "{text}" means in one word:"'
 PREFIX_CACHE_SIZE = 4
 EMBED_BATCH_SIZE = 16
 INTEGER_PATTERN = r"-?(0|[1-9]\d{0,9})" # at most 10 digits, so that the generation ends
+CHAT_OPEN = "[INST]"
+CHAT_CLOSE = "[/INST]"
+
+
+def chat(user: str, assistant_prefix: str = "") -> str:
+    # Chat template of the model, without system prompt: <s>[INST]user[/INST]assistant.
+    # The BOS token is added by the tokenizer.
+    return f"{CHAT_OPEN}{user}{CHAT_CLOSE}{assistant_prefix}"
+
+
+# PromptEOL w/ chat template
+# Jiang et al., 2023. Scaling Sentence Embeddings with Large Language Models
+EOL_TEMPLATE = chat('This sentence: "{text}" means in one word:', '"')
+# EOL_TEMPLATE = 'This sentence : "{text}" means in one word:"' # PromptEOL w/o chat template
 
 quantization = {
     "bf16": None,
@@ -62,8 +75,8 @@ prefix_cache = OrderedDict()
 @torch.inference_mode()
 def embed(
         texts: list[str],
-        template: str,
-        layer_from_last: int,
+        template: str = EOL_TEMPLATE,
+        layer_from_last: int = LAYER_FROM_LAST,
     ) -> list[list[float]]:
     # hidden_states has n_layers + 1 entries: [0] is the embedding output,
     # [-1] is the output of the last layer after the final norm.
@@ -96,11 +109,11 @@ def logit(
         reference_label: str = "Reference",
         candidate_label: str = "Candidate",
     ) -> list[dict]:
-    # Chat template of the model, without system prompt: <s>[INST]user[/INST]assistant.
+    # Chat template of the model, split between the prefix (CHAT_OPEN) and each branch (CHAT_CLOSE).
     # The question is repeated at the end of the user turn; the first token of the assistant turn is the answer.
     # The prefix is cached; each candidate is a branch scored on top of it, one at a time.
     # Prefix and branches are tokenized separately so that the boundary never shifts.
-    prefix = f"[INST]{instruction}\n\n{reference_label}:\n{reference}\n\n{candidate_label}:\n"
+    prefix = f"{CHAT_OPEN}{instruction}\n\n{reference_label}:\n{reference}\n\n{candidate_label}:\n"
 
     results = []
     with lock:
@@ -113,7 +126,10 @@ def logit(
         cache = prefix_cache[prefix]
 
         for candidate in candidates:
-            branch = tokenizer.encode(f"{candidate}\n\n{instruction} Answer Yes or No.[/INST]", add_special_tokens=False)
+            branch = tokenizer.encode(
+                f"{candidate}\n\n{instruction} Answer Yes or No.{CHAT_CLOSE}",
+                add_special_tokens=False,
+            )
             out = language_model(
                 input_ids=torch.tensor([branch], device=device),
                 past_key_values=cache,
@@ -151,7 +167,7 @@ def typed_gen(
     # A flat JSON object of Literal / bool / int fields, compact, in the schema's order.
     # Greedy decoding: at each step, the most likely token that keeps the text
     # a valid prefix of the pattern (partial match) is picked.
-    # Chat template of the model, without system prompt, as in logit.
+    # The prompt is the user turn of the chat template.
     pattern = regex.compile("\\{" + ",".join(
         regex.escape(json.dumps(name) + ":") + f"(?:{field_pattern(field)})"
         for name, field in json_schema["properties"].items()
@@ -160,7 +176,7 @@ def typed_gen(
     text = ""
     tokens = 0
     with lock:
-        ids = tokenizer(f"[INST]{prompt}[/INST]", return_tensors="pt").input_ids.to(device)
+        ids = tokenizer(chat(prompt), return_tensors="pt").input_ids.to(device)
         out = language_model(input_ids=ids, use_cache=True)
         while True:
             logits = lm_head(out.last_hidden_state[0, -1])

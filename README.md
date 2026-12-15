@@ -285,7 +285,7 @@ The web UI is now available at https://localhost.
 </br>
 
 <details><summary>🧩 Fill the Vector DB</summary>
-The vector DB must be filled using the jupyter-notebook service, accessible at https://localhost:8888/lab/workspaces/auto-n/tree/pokemons.ipynb.
+The vector DB must be filled using the jupyter-notebook service, accessible at http://localhost:8888/lab/tree/fill_vector_DB.ipynb.
 
 To access the notebook, forward the port to localhost:
 
