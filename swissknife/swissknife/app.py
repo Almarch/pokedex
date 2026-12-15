@@ -22,6 +22,7 @@ class LogitRequest(BaseModel):
     candidates: list[str]
     reference_label: str | None = None
     candidate_label: str | None = None
+    chat: bool | None = None
 
 class TypedGenRequest(BaseModel):
     prompt: str

@@ -18,11 +18,11 @@ tools = [
         "type": "function",
         "function": {
             "name": "search",
-            "description": "Search the Pokédex documents. Returns relevant documents from a precise query, for instance: A Pokémon with a mysterious seed on his back.",
+            "description": "Search the Pokédex documents. Returns relevant documents from a query, for instance: A Pokémon with a mysterious seed on its back.",
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "query": {"type": "string", "description": "A short, focused query in the language of the conversation."},
+                    "query": {"type": "string", "description": "A clear sentence describing what is searched, in the language of the conversation."},
                 },
                 "required": ["query"],
             },

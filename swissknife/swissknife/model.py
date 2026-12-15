@@ -108,12 +108,14 @@ def logit(
         candidates: list[str],
         reference_label: str = "Reference",
         candidate_label: str = "Candidate",
+        chat: bool = True,
     ) -> list[dict]:
     # Chat template of the model, split between the prefix (CHAT_OPEN) and each branch (CHAT_CLOSE).
     # The question is repeated at the end of the user turn; the first token of the assistant turn is the answer.
+    # Without chat template (chat=False), the same prompt without CHAT_OPEN and CHAT_CLOSE.
     # The prefix is cached; each candidate is a branch scored on top of it, one at a time.
     # Prefix and branches are tokenized separately so that the boundary never shifts.
-    prefix = f"{CHAT_OPEN}{instruction}\n\n{reference_label}:\n{reference}\n\n{candidate_label}:\n"
+    prefix = f"{CHAT_OPEN if chat else ''}{instruction}\n\n{reference_label}:\n{reference}\n\n{candidate_label}:\n"
 
     results = []
     with lock:
@@ -127,7 +129,7 @@ def logit(
 
         for candidate in candidates:
             branch = tokenizer.encode(
-                f"{candidate}\n\n{instruction} Answer Yes or No.{CHAT_CLOSE}",
+                f"{candidate}\n\n{instruction} Answer Yes or No.{CHAT_CLOSE if chat else ''}",
                 add_special_tokens=False,
             )
             out = language_model(
