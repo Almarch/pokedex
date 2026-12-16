@@ -23,7 +23,7 @@ Each claim of the answer is checked against the Pokémon documents before being 
 
 <details><summary>🔎 Example</summary>
 
-<img width="830" height="698" alt="image" src="https://github.com/user-attachments/assets/2a9c3312-0c25-4d6d-96dd-1c32b0bdcdfb" />
+<img width="750" alt="image" src="https://github.com/user-attachments/assets/ba258d1a-1e1d-45ff-9eeb-4f350cf0889e" />
 
 </details>
 
